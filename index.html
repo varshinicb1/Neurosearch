@@ -1,0 +1,1394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NeuroSearch — Autonomous Research Brain</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.158.0/examples/jsm/"
+  }
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+
+<style>
+  :root {
+    --bg:        #020308;
+    --bg2:       #060c14;
+    --bg3:       #0a1020;
+    --panel:     #070e1a;
+    --border:    #0d2040;
+    --green:     #00ff9d;
+    --green2:    #00cc7a;
+    --blue:      #0066ff;
+    --cyan:      #00e5ff;
+    --orange:    #ff6b35;
+    --pink:      #ff0066;
+    --purple:    #9900ff;
+    --yellow:    #ffe100;
+    --text:      #8ab0c8;
+    --text2:     #4a6a80;
+    --bright:    #d0e8f8;
+    --font-mono: 'Share Tech Mono', monospace;
+    --font-hud:  'Orbitron', monospace;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-mono);
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+  }
+
+  /* Scan-line overlay */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 9999;
+    background: repeating-linear-gradient(
+      0deg, transparent, transparent 2px,
+      rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px
+    );
+    pointer-events: none;
+  }
+
+  #app {
+    display: grid;
+    grid-template-columns: 270px 1fr 300px;
+    grid-template-rows: 1fr;
+    height: calc(100vh - 130px);
+    gap: 1px;
+    background: var(--border);
+  }
+
+  /* ─── LEFT PANEL ─── */
+  #left-panel {
+    background: var(--panel);
+    display: flex; flex-direction: column;
+    overflow: hidden;
+    border-right: 1px solid var(--border);
+  }
+
+  #logo-area {
+    padding: 14px 16px 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  #logo-title {
+    font-family: var(--font-hud);
+    font-size: 15px;
+    font-weight: 900;
+    letter-spacing: 4px;
+    color: var(--green);
+    text-shadow: 0 0 20px rgba(0,255,157,0.8), 0 0 40px rgba(0,255,157,0.3);
+  }
+  #logo-sub {
+    font-size: 9px;
+    color: var(--text2);
+    letter-spacing: 2px;
+    margin-top: 2px;
+  }
+
+  #search-area {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  #query-input {
+    width: 100%;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    color: var(--bright);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    padding: 8px 10px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  #query-input:focus { border-color: var(--green); }
+  #query-input::placeholder { color: var(--text2); }
+
+  #source-row {
+    display: flex; gap: 6px; margin: 8px 0;
+  }
+  .src-toggle {
+    flex: 1;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    color: var(--text2);
+    font-family: var(--font-mono);
+    font-size: 9px;
+    padding: 4px 2px;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.2s;
+    letter-spacing: 1px;
+  }
+  .src-toggle.active {
+    border-color: var(--green);
+    color: var(--green);
+    background: rgba(0,255,157,0.06);
+    text-shadow: 0 0 8px rgba(0,255,157,0.6);
+  }
+
+  #result-count-row {
+    display: flex; gap: 6px; align-items: center; margin-bottom: 8px;
+  }
+  .count-label { font-size: 9px; color: var(--text2); }
+  #result-count {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    color: var(--bright);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 3px 6px;
+    width: 50px;
+    outline: none;
+  }
+
+  #search-btn {
+    width: 100%;
+    background: transparent;
+    border: 1px solid var(--green);
+    color: var(--green);
+    font-family: var(--font-hud);
+    font-size: 11px;
+    letter-spacing: 3px;
+    padding: 9px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-shadow: 0 0 10px rgba(0,255,157,0.5);
+    box-shadow: 0 0 10px rgba(0,255,157,0.1) inset;
+  }
+  #search-btn:hover {
+    background: rgba(0,255,157,0.1);
+    box-shadow: 0 0 20px rgba(0,255,157,0.3) inset, 0 0 20px rgba(0,255,157,0.2);
+  }
+  #search-btn:disabled {
+    border-color: var(--text2);
+    color: var(--text2);
+    text-shadow: none;
+    cursor: not-allowed;
+  }
+
+  #brain-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px;
+    background: var(--border);
+    border-bottom: 1px solid var(--border);
+    border-top: 1px solid var(--border);
+  }
+  .stat-cell {
+    background: var(--bg2);
+    padding: 7px 10px;
+    text-align: center;
+  }
+  .stat-val {
+    font-family: var(--font-hud);
+    font-size: 16px;
+    color: var(--cyan);
+    text-shadow: 0 0 10px rgba(0,229,255,0.5);
+    display: block;
+  }
+  .stat-lbl {
+    font-size: 8px;
+    color: var(--text2);
+    letter-spacing: 1px;
+  }
+  #gpu-cell {
+    grid-column: 1 / -1;
+    background: var(--bg2);
+    padding: 4px 10px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  #gpu-indicator {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 6px var(--green);
+    animation: blink 2s infinite;
+  }
+  #gpu-label { font-size: 9px; color: var(--text2); }
+
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  /* Recall */
+  #recall-area {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  #recall-area label { font-size: 9px; color: var(--text2); letter-spacing: 1px; display: block; margin-bottom: 6px; }
+  #recall-row { display: flex; gap: 6px; }
+  #recall-input {
+    flex: 1;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    color: var(--bright);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 6px 8px;
+    outline: none;
+  }
+  #recall-input:focus { border-color: var(--blue); }
+  #recall-btn {
+    background: transparent;
+    border: 1px solid var(--blue);
+    color: var(--blue);
+    font-family: var(--font-hud);
+    font-size: 9px;
+    letter-spacing: 1px;
+    padding: 6px 10px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  #recall-btn:hover { background: rgba(0,102,255,0.15); }
+
+  #recall-results {
+    margin-top: 8px;
+    max-height: 80px;
+    overflow-y: auto;
+  }
+  .recall-item {
+    font-size: 9px;
+    color: var(--text);
+    padding: 3px 0;
+    border-bottom: 1px solid rgba(13,32,64,0.5);
+    cursor: pointer;
+    transition: color 0.15s;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .recall-item:hover { color: var(--cyan); }
+  .recall-score { color: var(--blue); margin-right: 6px; font-size: 9px; }
+
+  /* Paper list */
+  #paper-list-header {
+    padding: 8px 14px 4px;
+    font-size: 9px;
+    color: var(--text2);
+    letter-spacing: 2px;
+  }
+  #paper-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 0;
+  }
+  #paper-list::-webkit-scrollbar { width: 3px; }
+  #paper-list::-webkit-scrollbar-track { background: transparent; }
+  #paper-list::-webkit-scrollbar-thumb { background: var(--border); }
+
+  .paper-item {
+    padding: 8px 14px;
+    border-bottom: 1px solid rgba(13,32,64,0.5);
+    cursor: pointer;
+    transition: background 0.15s;
+    position: relative;
+  }
+  .paper-item:hover { background: rgba(0,255,157,0.03); }
+  .paper-item.active { background: rgba(0,255,157,0.06); }
+  .paper-title {
+    font-size: 10px;
+    color: var(--bright);
+    line-height: 1.35;
+    margin-bottom: 3px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .paper-meta {
+    display: flex; gap: 8px; align-items: center;
+  }
+  .paper-source {
+    font-size: 8px;
+    padding: 1px 5px;
+    border-radius: 2px;
+    font-family: var(--font-hud);
+    letter-spacing: 1px;
+  }
+  .src-arxiv    { background: rgba(255,107,53,0.15); color: var(--orange); border: 1px solid rgba(255,107,53,0.3); }
+  .src-s2       { background: rgba(0,102,255,0.15);  color: var(--blue);   border: 1px solid rgba(0,102,255,0.3); }
+  .src-pmc      { background: rgba(0,229,255,0.15);  color: var(--cyan);   border: 1px solid rgba(0,229,255,0.3); }
+  .paper-year   { font-size: 8px; color: var(--text2); }
+  .paper-status { margin-left: auto; font-size: 10px; }
+
+  /* ─── CENTER ─── */
+  #center-panel {
+    background: var(--bg);
+    position: relative;
+    overflow: hidden;
+  }
+  #three-canvas {
+    width: 100% !important;
+    height: 100% !important;
+    display: block;
+  }
+
+  /* HUD overlays */
+  #hud-top {
+    position: absolute; top: 12px; left: 16px; right: 16px;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    pointer-events: none;
+  }
+  #hud-title {
+    font-family: var(--font-hud);
+    font-size: 10px;
+    color: rgba(0,255,157,0.4);
+    letter-spacing: 3px;
+  }
+  #hud-counts {
+    display: flex; gap: 12px;
+  }
+  .hud-count {
+    font-size: 9px;
+    color: rgba(0,229,255,0.5);
+    font-family: var(--font-hud);
+    letter-spacing: 1px;
+  }
+
+  #firing-overlay {
+    position: absolute;
+    bottom: 16px; left: 16px; right: 16px;
+    pointer-events: none;
+  }
+  #current-paper {
+    font-size: 10px;
+    color: var(--green);
+    text-shadow: 0 0 10px rgba(0,255,157,0.7);
+    margin-bottom: 6px;
+    min-height: 14px;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  #current-paper.visible { opacity: 1; }
+  #firing-concepts {
+    display: flex; flex-wrap: wrap; gap: 4px;
+    min-height: 20px;
+  }
+  .concept-tag {
+    font-size: 9px;
+    padding: 2px 7px;
+    border: 1px solid rgba(0,229,255,0.3);
+    color: var(--cyan);
+    background: rgba(0,229,255,0.05);
+    animation: tagIn 0.3s ease;
+  }
+  @keyframes tagIn { from{opacity:0;transform:translateY(4px)} to{opacity:1;transform:none} }
+
+  #progress-bar-wrap {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+  #progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--green), var(--cyan));
+    width: 0%;
+    transition: width 0.3s ease;
+    box-shadow: 0 0 8px var(--green);
+  }
+
+  /* ─── RIGHT PANEL ─── */
+  #right-panel {
+    background: var(--panel);
+    display: flex; flex-direction: column;
+    border-left: 1px solid var(--border);
+    overflow: hidden;
+  }
+
+  #graph-header {
+    padding: 12px 14px 10px;
+    border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  #graph-title {
+    font-family: var(--font-hud);
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--cyan);
+    text-shadow: 0 0 12px rgba(0,229,255,0.5);
+  }
+  #graph-node-count {
+    font-size: 9px;
+    color: var(--text2);
+  }
+
+  #d3-container {
+    flex: 1;
+    overflow: hidden;
+    position: relative;
+  }
+  #d3-graph {
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+  }
+  #d3-graph:active { cursor: grabbing; }
+
+  #d3-empty {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 10px;
+    color: var(--text2);
+    font-size: 11px;
+    pointer-events: none;
+  }
+  #d3-empty .empty-icon {
+    font-size: 32px;
+    opacity: 0.3;
+  }
+
+  /* ─── CONSOLE BAR ─── */
+  #console-bar {
+    height: 130px;
+    background: var(--bg2);
+    border-top: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+  #console-header {
+    display: flex; align-items: center; gap: 8px;
+    padding: 5px 14px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  #console-dot {
+    width: 5px; height: 5px; border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 5px var(--green);
+    animation: blink 1.5s infinite;
+  }
+  #console-phase {
+    font-family: var(--font-hud);
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--green);
+    min-width: 90px;
+  }
+  #console-main-msg {
+    font-size: 11px;
+    color: var(--bright);
+    flex: 1;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  #progress-track {
+    display: flex; align-items: center; gap: 8px;
+    padding: 0 14px;
+    margin-right: 14px;
+  }
+  #progress-text { font-size: 9px; color: var(--text2); white-space: nowrap; }
+  #progress-pill {
+    width: 100px; height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  #progress-fill {
+    height: 100%;
+    background: var(--green);
+    width: 0%;
+    transition: width 0.3s;
+    box-shadow: 0 0 4px var(--green);
+  }
+
+  #console-log {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 14px;
+    display: flex; flex-direction: column-reverse;
+  }
+  #console-log::-webkit-scrollbar { width: 2px; }
+  #console-log::-webkit-scrollbar-thumb { background: var(--border); }
+
+  .log-line {
+    font-size: 9px;
+    color: var(--text2);
+    padding: 1px 0;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    animation: logIn 0.2s ease;
+  }
+  .log-line.fresh { color: var(--text); }
+  .log-line.fire  { color: var(--green); }
+  .log-line.error { color: var(--orange); }
+  .log-line.done  { color: var(--cyan); }
+  @keyframes logIn { from{opacity:0;transform:translateX(-6px)} to{opacity:1;transform:none} }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 3px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #1a2a3a; border-radius: 2px; }
+
+  /* Tooltip */
+  #tooltip {
+    position: fixed;
+    background: rgba(6,12,20,0.95);
+    border: 1px solid var(--border);
+    color: var(--bright);
+    font-size: 10px;
+    padding: 6px 10px;
+    pointer-events: none;
+    z-index: 1000;
+    max-width: 200px;
+    display: none;
+  }
+
+  /* Corner decorations */
+  .corner-tl, .corner-tr, .corner-bl, .corner-br {
+    position: absolute; width: 10px; height: 10px;
+    border-color: rgba(0,229,255,0.3);
+    border-style: solid;
+    pointer-events: none;
+  }
+  .corner-tl { top: 8px; left: 8px;  border-width: 1px 0 0 1px; }
+  .corner-tr { top: 8px; right: 8px; border-width: 1px 1px 0 0; }
+  .corner-bl { bottom: 8px; left: 8px;  border-width: 0 0 1px 1px; }
+  .corner-br { bottom: 8px; right: 8px; border-width: 0 1px 1px 0; }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <!-- ── LEFT PANEL ── -->
+  <div id="left-panel">
+    <div id="logo-area">
+      <div id="logo-title">NEUROSEARCH</div>
+      <div id="logo-sub">AUTONOMOUS RESEARCH INTELLIGENCE</div>
+    </div>
+
+    <div id="search-area">
+      <input id="query-input" type="text" placeholder="Enter research topic…" autocomplete="off">
+      <div id="source-row">
+        <button class="src-toggle active" data-src="arxiv">arXiv</button>
+        <button class="src-toggle active" data-src="semantic_scholar">S2</button>
+        <button class="src-toggle" data-src="europe_pmc">PMC</button>
+      </div>
+      <div id="result-count-row">
+        <span class="count-label">RESULTS:</span>
+        <input id="result-count" type="number" value="15" min="5" max="50">
+      </div>
+      <button id="search-btn">⬡ INITIATE RESEARCH</button>
+    </div>
+
+    <div id="brain-stats">
+      <div class="stat-cell">
+        <span class="stat-val" id="stat-papers">0</span>
+        <span class="stat-lbl">PAPERS</span>
+      </div>
+      <div class="stat-cell">
+        <span class="stat-val" id="stat-concepts">0</span>
+        <span class="stat-lbl">CONCEPTS</span>
+      </div>
+      <div class="stat-cell">
+        <span class="stat-val" id="stat-nodes">0</span>
+        <span class="stat-lbl">GRAPH NODES</span>
+      </div>
+      <div class="stat-cell">
+        <span class="stat-val" id="stat-edges">0</span>
+        <span class="stat-lbl">SYNAPSES</span>
+      </div>
+      <div id="gpu-cell" style="grid-column:1/-1;">
+        <div id="gpu-indicator"></div>
+        <span id="gpu-label">Initialising…</span>
+      </div>
+    </div>
+
+    <div id="recall-area">
+      <label>ASSOCIATIVE RECALL</label>
+      <div id="recall-row">
+        <input id="recall-input" type="text" placeholder="Ask the brain…">
+        <button id="recall-btn">▶</button>
+      </div>
+      <div id="recall-results"></div>
+    </div>
+
+    <div id="paper-list-header">INGESTED PAPERS</div>
+    <div id="paper-list"></div>
+  </div>
+
+  <!-- ── CENTER ── -->
+  <div id="center-panel">
+    <div class="corner-tl"></div>
+    <div class="corner-tr"></div>
+    <div class="corner-bl"></div>
+    <div class="corner-br"></div>
+    <div id="progress-bar-wrap"><div id="progress-bar"></div></div>
+    <canvas id="three-canvas"></canvas>
+    <div id="hud-top">
+      <div id="hud-title">NEURAL ACTIVATION MAP</div>
+      <div id="hud-counts">
+        <span class="hud-count" id="hud-neurons">0 NEURONS</span>
+        <span class="hud-count" id="hud-synapses">0 SYNAPSES</span>
+      </div>
+    </div>
+    <div id="firing-overlay">
+      <div id="current-paper"></div>
+      <div id="firing-concepts"></div>
+    </div>
+  </div>
+
+  <!-- ── RIGHT PANEL ── -->
+  <div id="right-panel">
+    <div id="graph-header">
+      <span id="graph-title">KNOWLEDGE GRAPH</span>
+      <span id="graph-node-count">0 nodes</span>
+    </div>
+    <div id="d3-container">
+      <svg id="d3-graph"></svg>
+      <div id="d3-empty">
+        <div class="empty-icon">⬡</div>
+        <div>Knowledge graph will appear here</div>
+        <div style="font-size:9px;color:#2a4060">after first research run</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CONSOLE BAR -->
+<div id="console-bar">
+  <div id="console-header">
+    <div id="console-dot"></div>
+    <div id="console-phase">STANDBY</div>
+    <div id="console-main-msg">System ready. Enter a topic to begin.</div>
+    <div id="progress-track">
+      <span id="progress-text"></span>
+      <div id="progress-pill"><div id="progress-fill"></div></div>
+    </div>
+  </div>
+  <div id="console-log"></div>
+</div>
+
+<div id="tooltip"></div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════
+     JAVASCRIPT — Three.js + D3.js + WebSocket
+═══════════════════════════════════════════════════════════════════════ -->
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ─────────────────────────────────────────────────────────────────────
+// CONFIG
+// ─────────────────────────────────────────────────────────────────────
+const WS_URL    = `ws://${location.host}/ws`;
+const CLUSTER_COLORS = [
+  0x00ff9d, 0x00e5ff, 0xff6b35, 0xff0066,
+  0xffe100, 0x9900ff, 0x00aaff, 0xff99cc
+];
+const CLUSTER_COLORS_HEX = [
+  '#00ff9d','#00e5ff','#ff6b35','#ff0066',
+  '#ffe100','#9900ff','#00aaff','#ff99cc'
+];
+
+// ─────────────────────────────────────────────────────────────────────
+// STATE
+// ─────────────────────────────────────────────────────────────────────
+let ws = null;
+let wsRetryTimer = null;
+const state = {
+  papers: {},       // id → paper object
+  brainSize: 0,
+  concepts: 0,
+  neurons: [],
+  connections: [],
+  firingDecay: {},  // neuronId → activation level (decays over time)
+};
+
+// ─────────────────────────────────────────────────────────────────────
+// DOM refs
+// ─────────────────────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+const searchBtn     = $('search-btn');
+const queryInput    = $('query-input');
+const paperList     = $('paper-list');
+const recallInput   = $('recall-input');
+const recallBtn     = $('recall-btn');
+const recallResults = $('recall-results');
+const currentPaper  = $('current-paper');
+const firingConcepts = $('firing-concepts');
+const consoleMsgEl  = $('console-main-msg');
+const consolePhaseEl = $('console-phase');
+const consoleLog    = $('console-log');
+const progressBar   = $('progress-bar');
+const progressFill  = $('progress-fill');
+const progressText  = $('progress-text');
+const tooltip       = $('tooltip');
+
+// ─────────────────────────────────────────────────────────────────────
+// THREE.JS SETUP
+// ─────────────────────────────────────────────────────────────────────
+const canvas  = $('three-canvas');
+const center  = $('center-panel');
+const renderer = new THREE.WebGLRenderer({
+  canvas, antialias: true, alpha: false
+});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setClearColor(0x020308, 1);
+renderer.shadowMap.enabled = false;
+
+const scene  = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 200);
+camera.position.set(0, 0, 18);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping    = true;
+controls.dampingFactor    = 0.08;
+controls.autoRotate       = true;
+controls.autoRotateSpeed  = 0.3;
+controls.enablePan        = false;
+controls.minDistance      = 8;
+controls.maxDistance      = 35;
+
+// Ambient + point lights
+scene.add(new THREE.AmbientLight(0x112233, 1.5));
+const ptLight = new THREE.PointLight(0x00ff9d, 1.2, 40);
+ptLight.position.set(0, 0, 0);
+scene.add(ptLight);
+const ptLight2 = new THREE.PointLight(0x0066ff, 0.8, 40);
+ptLight2.position.set(10, -5, -10);
+scene.add(ptLight2);
+
+// Neuron mesh group
+const neuronGroup = new THREE.Group();
+const connGroup   = new THREE.Group();
+scene.add(neuronGroup);
+scene.add(connGroup);
+
+// Per-neuron data
+const neuronMeshes = [];       // THREE.Mesh[]
+const neuronActivations = [];  // float[] — current activation
+
+// Particle system for firing bursts
+const particlePool = [];
+const particleGeo  = new THREE.BufferGeometry();
+const particleCount = 300;
+const pPositions   = new Float32Array(particleCount * 3);
+const pAlphas      = new Float32Array(particleCount);
+const pVelocities  = [];
+
+for (let i = 0; i < particleCount; i++) {
+  pPositions[i*3] = pPositions[i*3+1] = pPositions[i*3+2] = 0;
+  pAlphas[i]  = 0;
+  pVelocities.push(new THREE.Vector3());
+}
+particleGeo.setAttribute('position', new THREE.BufferAttribute(pPositions, 3));
+particleGeo.setAttribute('alpha',    new THREE.BufferAttribute(pAlphas, 1));
+
+const particleMat = new THREE.PointsMaterial({
+  color: 0x00ff9d, size: 0.08,
+  transparent: true, opacity: 0.8,
+  blending: THREE.AdditiveBlending, depthWrite: false
+});
+const particles = new THREE.Points(particleGeo, particleMat);
+scene.add(particles);
+
+let activeParticles = []; // {idx, life, maxLife, pos}
+
+function spawnParticles(pos, count, color) {
+  particleMat.color.setHex(color || 0x00ff9d);
+  for (let k = 0; k < count; k++) {
+    // find a dead particle slot
+    let slot = -1;
+    for (let i = 0; i < particleCount; i++) {
+      if (pAlphas[i] <= 0) { slot = i; break; }
+    }
+    if (slot === -1) slot = Math.floor(Math.random() * particleCount);
+
+    pPositions[slot*3]   = pos.x;
+    pPositions[slot*3+1] = pos.y;
+    pPositions[slot*3+2] = pos.z;
+    pAlphas[slot] = 1.0;
+    pVelocities[slot].set(
+      (Math.random()-0.5)*0.2,
+      (Math.random()-0.5)*0.2,
+      (Math.random()-0.5)*0.2
+    );
+    activeParticles.push({ idx: slot, life: 1.0, maxLife: 0.8 + Math.random()*0.4 });
+  }
+  particleGeo.attributes.position.needsUpdate = true;
+  particleGeo.attributes.alpha.needsUpdate    = true;
+}
+
+function rebuildNeurons(data) {
+  // Clear old
+  while (neuronMeshes.length) {
+    const m = neuronMeshes.pop();
+    neuronGroup.remove(m);
+    m.geometry.dispose(); m.material.dispose();
+  }
+  neuronActivations.length = 0;
+  while (connGroup.children.length) {
+    const c = connGroup.children[0];
+    connGroup.remove(c);
+    c.geometry.dispose();
+  }
+
+  const { neurons, connections } = data;
+  if (!neurons || !neurons.length) return;
+
+  // Create neuron meshes
+  const geo = new THREE.IcosahedronGeometry(0.12, 1);
+  neurons.forEach((n, i) => {
+    const cluster = n.cluster || 0;
+    const col     = CLUSTER_COLORS[cluster % CLUSTER_COLORS.length];
+    const mat     = new THREE.MeshStandardMaterial({
+      color:     new THREE.Color(col).multiplyScalar(0.3),
+      emissive:  new THREE.Color(col),
+      emissiveIntensity: 0.1,
+      transparent: true,
+      opacity: 0.75,
+      roughness: 0.4, metalness: 0.6
+    });
+    const mesh = new THREE.Mesh(geo.clone(), mat);
+    mesh.position.set(n.x, n.y, n.z);
+    mesh.userData = { id: i, cluster, baseColor: col };
+    neuronGroup.add(mesh);
+    neuronMeshes.push(mesh);
+    neuronActivations.push(0);
+  });
+
+  // Create connections
+  const posArr = [];
+  connections
+    .filter(c => c.strength > 0.3)
+    .slice(0, 400)
+    .forEach(c => {
+      const a = neurons[c.source], b = neurons[c.target];
+      if (!a || !b) return;
+      posArr.push(a.x, a.y, a.z, b.x, b.y, b.z);
+    });
+
+  if (posArr.length) {
+    const lineGeo = new THREE.BufferGeometry();
+    lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(posArr, 3));
+    const lineMat = new THREE.LineBasicMaterial({
+      color: 0x0d3050, transparent: true, opacity: 0.25,
+      blending: THREE.AdditiveBlending
+    });
+    connGroup.add(new THREE.LineSegments(lineGeo, lineMat));
+  }
+
+  $('hud-neurons').textContent  = `${neurons.length} NEURONS`;
+  $('hud-synapses').textContent = `${connections.length} SYNAPSES`;
+
+  state.neurons = neurons;
+  state.connections = connections;
+}
+
+function fireNeurons(firingMap) {
+  // firingMap: {neuronId: activation}
+  Object.entries(firingMap).forEach(([id, act]) => {
+    const i   = parseInt(id);
+    const mesh = neuronMeshes[i];
+    if (!mesh) return;
+    neuronActivations[i] = Math.min(1, (neuronActivations[i] || 0) + act * 2);
+    // spawn particles
+    spawnParticles(mesh.position, Math.ceil(act * 8 + 2),
+      CLUSTER_COLORS[mesh.userData.cluster % 8]);
+  });
+}
+
+// Animation loop
+const clock = new THREE.Clock();
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = clock.getDelta();
+
+  controls.update();
+
+  // Resize check
+  const w = center.clientWidth, h = center.clientHeight;
+  if (renderer.domElement.width !== w || renderer.domElement.height !== h) {
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+
+  // Update neuron activations (decay + visual)
+  for (let i = 0; i < neuronMeshes.length; i++) {
+    neuronActivations[i] = Math.max(0, (neuronActivations[i] || 0) - dt * 0.8);
+    const a    = neuronActivations[i];
+    const mesh = neuronMeshes[i];
+    const col  = CLUSTER_COLORS[mesh.userData.cluster % 8];
+    mesh.material.emissiveIntensity = 0.08 + a * 2.5;
+    mesh.material.color.setHex(col).multiplyScalar(0.2 + a * 0.8);
+    mesh.scale.setScalar(1 + a * 0.6);
+  }
+
+  // Update particles
+  const deadP = [];
+  activeParticles.forEach(p => {
+    p.life -= dt / p.maxLife;
+    if (p.life <= 0) {
+      pAlphas[p.idx] = 0;
+      pPositions[p.idx*3] = pPositions[p.idx*3+1] = pPositions[p.idx*3+2] = 0;
+      deadP.push(p);
+      return;
+    }
+    pAlphas[p.idx]       = p.life;
+    pPositions[p.idx*3]   += pVelocities[p.idx].x * dt * 2;
+    pPositions[p.idx*3+1] += pVelocities[p.idx].y * dt * 2;
+    pPositions[p.idx*3+2] += pVelocities[p.idx].z * dt * 2;
+  });
+  deadP.forEach(p => activeParticles.splice(activeParticles.indexOf(p), 1));
+  particleGeo.attributes.position.needsUpdate = true;
+
+  // Pulse point light
+  ptLight.intensity = 1.0 + 0.3 * Math.sin(Date.now() * 0.001);
+
+  renderer.render(scene, camera);
+}
+animate();
+
+// Load initial neuron data
+async function loadNeurons() {
+  try {
+    const r = await fetch('/brain/neurons');
+    const d = await r.json();
+    if (d.neurons && d.neurons.length) rebuildNeurons(d);
+  } catch (e) {}
+}
+loadNeurons();
+
+// ─────────────────────────────────────────────────────────────────────
+// D3.JS KNOWLEDGE GRAPH
+// ─────────────────────────────────────────────────────────────────────
+let d3sim = null;
+const d3svg = d3.select('#d3-graph');
+const d3empty = $('d3-empty');
+
+function buildD3Graph(data) {
+  const { nodes, links } = data;
+  if (!nodes || !nodes.length) return;
+
+  d3empty.style.display = 'none';
+  d3svg.selectAll('*').remove();
+  if (d3sim) d3sim.stop();
+
+  const W = document.getElementById('d3-container').clientWidth;
+  const H = document.getElementById('d3-container').clientHeight;
+
+  const svg = d3svg
+    .attr('width', W).attr('height', H);
+
+  const g = svg.append('g');
+
+  // Zoom
+  svg.call(d3.zoom()
+    .scaleExtent([0.3, 4])
+    .on('zoom', e => g.attr('transform', e.transform))
+  );
+
+  // Color scale by pagerank rank
+  const maxFreq = d3.max(nodes, d => d.freq) || 1;
+  const colorScale = d => {
+    const t = Math.sqrt((d.freq || 1) / maxFreq);
+    const idx = Math.floor(t * 7);
+    return CLUSTER_COLORS_HEX[Math.min(idx, 7)];
+  };
+
+  // Size scale
+  const rScale = d3.scaleSqrt()
+    .domain([0, maxFreq])
+    .range([3, 14]);
+
+  // Links
+  const link = g.append('g')
+    .selectAll('line')
+    .data(links)
+    .join('line')
+    .attr('stroke', '#0d2040')
+    .attr('stroke-width', d => Math.max(0.5, Math.min(3, d.weight * 0.3)))
+    .attr('stroke-opacity', 0.6);
+
+  // Nodes
+  const node = g.append('g')
+    .selectAll('circle')
+    .data(nodes)
+    .join('circle')
+    .attr('r', d => rScale(d.freq || 1))
+    .attr('fill', d => colorScale(d))
+    .attr('fill-opacity', 0.8)
+    .attr('stroke', d => colorScale(d))
+    .attr('stroke-width', 0.5)
+    .attr('stroke-opacity', 0.5)
+    .style('filter', d => `drop-shadow(0 0 ${Math.min(6, d.freq/2)}px ${colorScale(d)})`)
+    .style('cursor', 'pointer')
+    .call(d3.drag()
+      .on('start', (e, d) => { if (!e.active) d3sim.alphaTarget(0.3).restart(); d.fx = d.x; d.fy = d.y; })
+      .on('drag',  (e, d) => { d.fx = e.x; d.fy = e.y; })
+      .on('end',   (e, d) => { if (!e.active) d3sim.alphaTarget(0); d.fx = null; d.fy = null; })
+    )
+    .on('mouseover', (e, d) => {
+      tooltip.style.display = 'block';
+      tooltip.innerHTML = `<b>${d.label}</b><br>freq: ${d.freq}`;
+      // highlight neighbours
+      const nbrs = new Set();
+      links.forEach(l => {
+        if (l.source.id === d.id || l.source === d.id) nbrs.add(typeof l.target === 'object' ? l.target.id : l.target);
+        if (l.target.id === d.id || l.target === d.id) nbrs.add(typeof l.source === 'object' ? l.source.id : l.source);
+      });
+      node.attr('fill-opacity', n => n.id === d.id || nbrs.has(n.id) ? 1.0 : 0.15);
+      link.attr('stroke-opacity', l => {
+        const s = typeof l.source === 'object' ? l.source.id : l.source;
+        const t = typeof l.target === 'object' ? l.target.id : l.target;
+        return (s === d.id || t === d.id) ? 0.9 : 0.05;
+      });
+    })
+    .on('mousemove', e => {
+      tooltip.style.left = (e.clientX + 12) + 'px';
+      tooltip.style.top  = (e.clientY - 20) + 'px';
+    })
+    .on('mouseout', () => {
+      tooltip.style.display = 'none';
+      node.attr('fill-opacity', 0.8);
+      link.attr('stroke-opacity', 0.6);
+    });
+
+  // Labels for top nodes only
+  const topN  = [...nodes].sort((a,b) => (b.freq||0)-(a.freq||0)).slice(0, 30);
+  const topIds = new Set(topN.map(n => n.id));
+
+  const label = g.append('g')
+    .selectAll('text')
+    .data(nodes.filter(n => topIds.has(n.id)))
+    .join('text')
+    .text(d => d.label)
+    .attr('font-size', d => Math.min(9, 5 + (d.freq / maxFreq) * 5) + 'px')
+    .attr('fill', d => colorScale(d))
+    .attr('fill-opacity', 0.85)
+    .attr('font-family', 'Share Tech Mono, monospace')
+    .attr('pointer-events', 'none')
+    .attr('dx', d => rScale(d.freq||1) + 2)
+    .attr('dy', '0.35em');
+
+  // Simulation
+  d3sim = d3.forceSimulation(nodes)
+    .force('link', d3.forceLink(links).id(d => d.id).distance(40).strength(0.3))
+    .force('charge', d3.forceManyBody().strength(-60))
+    .force('center', d3.forceCenter(W/2, H/2))
+    .force('collision', d3.forceCollide(d => rScale(d.freq||1) + 3))
+    .on('tick', () => {
+      link
+        .attr('x1', d => d.source.x).attr('y1', d => d.source.y)
+        .attr('x2', d => d.target.x).attr('y2', d => d.target.y);
+      node.attr('cx', d => d.x).attr('cy', d => d.y);
+      label.attr('x', d => d.x).attr('y', d => d.y);
+    });
+
+  $('graph-node-count').textContent = `${nodes.length} nodes · ${links.length} edges`;
+  $('stat-nodes').textContent = nodes.length;
+  $('stat-edges').textContent = links.length;
+}
+
+// Load initial graph
+async function loadGraph() {
+  try {
+    const r = await fetch('/brain/graph');
+    const d = await r.json();
+    if (d.nodes && d.nodes.length) buildD3Graph(d);
+  } catch(e) {}
+}
+loadGraph();
+
+// ─────────────────────────────────────────────────────────────────────
+// CONSOLE HELPERS
+// ─────────────────────────────────────────────────────────────────────
+function setPhase(phase, msg) {
+  consolePhaseEl.textContent = phase.toUpperCase();
+  consoleMsgEl.textContent   = msg;
+}
+
+function addLog(msg, cls = '') {
+  const line = document.createElement('div');
+  line.className = `log-line fresh ${cls}`;
+  const ts = new Date().toTimeString().slice(0,8);
+  line.textContent = `[${ts}] ${msg}`;
+  consoleLog.prepend(line);
+  // Keep last 80 lines
+  while (consoleLog.children.length > 80) consoleLog.removeChild(consoleLog.lastChild);
+  setTimeout(() => line.classList.remove('fresh'), 800);
+}
+
+function setProgress(val, total, label) {
+  const pct = total > 0 ? Math.round((val / total) * 100) : 0;
+  progressBar.style.width   = pct + '%';
+  progressFill.style.width  = pct + '%';
+  progressText.textContent  = total > 0 ? `${val}/${total}` : label || '';
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// PAPER LIST
+// ─────────────────────────────────────────────────────────────────────
+function renderPaperList() {
+  const papers = Object.values(state.papers);
+  paperList.innerHTML = '';
+  papers.forEach(p => {
+    const div = document.createElement('div');
+    div.className = 'paper-item';
+    div.id = `paper-${p.id}`;
+
+    const srcClass = { arxiv: 'src-arxiv', semantic_scholar: 'src-s2', europe_pmc: 'src-pmc' }[p.source] || 'src-arxiv';
+    const srcLabel = { arxiv: 'arXiv', semantic_scholar: 'S2', europe_pmc: 'PMC' }[p.source] || p.source;
+
+    const status = p.ingested ? '🧠' : p.processed ? '📄' : '⏳';
+
+    div.innerHTML = `
+      <div class="paper-title">${p.title || 'Untitled'}</div>
+      <div class="paper-meta">
+        <span class="paper-source ${srcClass}">${srcLabel}</span>
+        <span class="paper-year">${p.year || ''}</span>
+        <span class="paper-status">${status}</span>
+      </div>
+    `;
+    div.onclick = () => {
+      if (p.url) window.open(p.url, '_blank');
+    };
+    paperList.appendChild(div);
+  });
+}
+
+function addPaper(p) {
+  state.papers[p.id] = p;
+  renderPaperList();
+}
+
+function updateStats() {
+  $('stat-papers').textContent   = state.brainSize || 0;
+  $('stat-concepts').textContent = state.concepts   || 0;
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// WEBSOCKET
+// ─────────────────────────────────────────────────────────────────────
+function connectWS() {
+  ws = new WebSocket(WS_URL);
+
+  ws.onopen = () => {
+    addLog('WebSocket connected', '');
+    if (wsRetryTimer) { clearInterval(wsRetryTimer); wsRetryTimer = null; }
+  };
+
+  ws.onclose = () => {
+    addLog('Connection lost — retrying…', 'error');
+    wsRetryTimer = setTimeout(connectWS, 3000);
+  };
+
+  ws.onerror = () => {};
+
+  ws.onmessage = e => {
+    const msg = JSON.parse(e.data);
+    handleWSMessage(msg);
+  };
+}
+
+function handleWSMessage(msg) {
+  switch (msg.type) {
+
+    case 'state':
+      state.brainSize = msg.brain_size || 0;
+      state.concepts  = msg.concepts   || 0;
+      updateStats();
+      $('gpu-label').textContent = msg.cuda
+        ? `CUDA ✓ · ${msg.gpu_name || 'GPU'}`
+        : 'CPU mode (no CUDA)';
+      $('gpu-indicator').style.background = msg.cuda ? 'var(--green)' : 'var(--orange)';
+      $('gpu-indicator').style.boxShadow  = msg.cuda
+        ? '0 0 6px var(--green)' : '0 0 6px var(--orange)';
+      addLog(`Brain restored: ${msg.brain_size} papers, ${msg.concepts} concepts`);
+      // Load existing papers
+      fetch('/papers').then(r=>r.json()).then(papers => {
+        papers.forEach(p => { state.papers[p.id] = p; });
+        renderPaperList();
+      });
+      break;
+
+    case 'status':
+      setPhase(msg.phase || 'active', msg.msg);
+      addLog(msg.msg, msg.phase === 'error' ? 'error' : '');
+      break;
+
+    case 'papers_found':
+      setPhase('ingesting', `📚 Found ${msg.count} papers — processing…`);
+      addLog(`Found ${msg.count} papers`, 'fresh');
+      msg.papers.forEach(p => addPaper(p));
+      setProgress(0, msg.count, `0/${msg.count}`);
+      break;
+
+    case 'processing':
+      setPhase('processing', msg.msg);
+      addLog(msg.msg);
+      setProgress(msg.idx + 1, msg.total);
+      // Highlight in list
+      document.querySelectorAll('.paper-item').forEach(el => el.classList.remove('active'));
+      const el = $(`paper-${msg.paper_id}`);
+      if (el) {
+        el.classList.add('active');
+        el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+      break;
+
+    case 'neuron_fire':
+      state.brainSize++;
+      updateStats();
+      addLog(`🧠 ${msg.paper_title?.slice(0,60)}`, 'fire');
+
+      // Show firing overlay
+      currentPaper.textContent = `▶ ${msg.paper_title?.slice(0,80)}`;
+      currentPaper.classList.add('visible');
+      firingConcepts.innerHTML = (msg.concepts || []).slice(0,10).map(c =>
+        `<div class="concept-tag">${c}</div>`
+      ).join('');
+      setTimeout(() => {
+        currentPaper.classList.remove('visible');
+        firingConcepts.innerHTML = '';
+      }, 3500);
+
+      // Fire neurons
+      if (msg.firing && neuronMeshes.length) {
+        fireNeurons(msg.firing);
+      }
+
+      // Update paper status
+      if (state.papers[msg.paper_id]) {
+        state.papers[msg.paper_id].ingested = 1;
+        renderPaperList();
+      }
+      break;
+
+    case 'complete':
+      setPhase('complete', msg.msg);
+      addLog(msg.msg, 'done');
+      state.brainSize = msg.brain_size || state.brainSize;
+      state.concepts  = msg.concepts   || state.concepts;
+      updateStats();
+      setProgress(1, 1, 'Done');
+      searchBtn.disabled = false;
+      searchBtn.textContent = '⬡ INITIATE RESEARCH';
+      break;
+
+    case 'graph_update':
+      if (msg.data && msg.data.nodes && msg.data.nodes.length) {
+        buildD3Graph(msg.data);
+        addLog(`Graph: ${msg.data.nodes.length} concepts, ${msg.data.links.length} edges`);
+      }
+      break;
+
+    case 'neuron_update':
+      if (msg.data && msg.data.neurons && msg.data.neurons.length) {
+        rebuildNeurons(msg.data);
+      }
+      break;
+
+    case 'error':
+      addLog(msg.msg || 'Unknown error', 'error');
+      setPhase('error', msg.msg || 'Error');
+      searchBtn.disabled = false;
+      searchBtn.textContent = '⬡ INITIATE RESEARCH';
+      break;
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// UI CONTROLS
+// ─────────────────────────────────────────────────────────────────────
+// Source toggles
+document.querySelectorAll('.src-toggle').forEach(btn => {
+  btn.addEventListener('click', () => btn.classList.toggle('active'));
+});
+
+// Search
+async function startSearch() {
+  const query = queryInput.value.trim();
+  if (!query) return;
+
+  const sources = [...document.querySelectorAll('.src-toggle.active')]
+    .map(b => b.dataset.src);
+  if (!sources.length) {
+    addLog('Select at least one source', 'error');
+    return;
+  }
+  const maxResults = parseInt($('result-count').value) || 15;
+
+  searchBtn.disabled = true;
+  searchBtn.textContent = '⬡ RESEARCHING…';
+  setProgress(0, 0, '');
+  setPhase('searching', `Searching for: "${query}"`);
+
+  try {
+    await fetch('/search', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ query, max_results: maxResults, sources })
+    });
+  } catch(e) {
+    addLog(`Search error: ${e}`, 'error');
+    searchBtn.disabled = false;
+    searchBtn.textContent = '⬡ INITIATE RESEARCH';
+  }
+}
+
+searchBtn.addEventListener('click', startSearch);
+queryInput.addEventListener('keydown', e => { if (e.key === 'Enter') startSearch(); });
+
+// Recall
+async function doRecall() {
+  const query = recallInput.value.trim();
+  if (!query || !state.brainSize) return;
+
+  recallResults.innerHTML = '<div class="log-line">Searching memory…</div>';
+  try {
+    const r = await fetch('/recall', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({query})
+    });
+    // Recall endpoint may not exist yet (fallback)
+    if (!r.ok) { recallResults.innerHTML = '<div class="log-line error">No memories found</div>'; return; }
+    const results = await r.json();
+    recallResults.innerHTML = results.length
+      ? results.map(item => `
+          <div class="recall-item" onclick="window.open('${item.paper?.url || '#'}','_blank')">
+            <span class="recall-score">${(item.score*100).toFixed(0)}%</span>
+            ${item.paper?.title?.slice(0,55) || 'Unknown'}
+          </div>`).join('')
+      : '<div class="log-line" style="color:var(--text2)">No matches found in memory</div>';
+  } catch(e) {
+    recallResults.innerHTML = '<div class="log-line error">Recall error</div>';
+  }
+}
+
+recallBtn.addEventListener('click', doRecall);
+recallInput.addEventListener('keydown', e => { if (e.key === 'Enter') doRecall(); });
+
+// ─────────────────────────────────────────────────────────────────────
+// INIT
+// ─────────────────────────────────────────────────────────────────────
+connectWS();
+
+// Fetch initial stats
+fetch('/brain/stats').then(r=>r.json()).then(d => {
+  state.brainSize = d.papers || 0;
+  state.concepts  = d.concepts || 0;
+  $('stat-nodes').textContent = d.graph_nodes || 0;
+  $('stat-edges').textContent = d.graph_edges || 0;
+  updateStats();
+}).catch(()=>{});
+
+// Window resize
+window.addEventListener('resize', () => {
+  const w = center.clientWidth, h = center.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+});
+
+</script>
+</body>
+</html>
